@@ -30,7 +30,7 @@
 
 | | Source | Updates when |
 |---|---|---|
-| **Claude** | Claude Code passes your plan's `rate_limits` to its [status line](https://code.claude.com/docs/en/statusline) script. The included `statusline.sh` saves them to `~/.claude/usage-cache.json` | Claude Code redraws its status line, i.e. while you're using Claude Code |
+| **Claude** | Claude Code passes your plan's `rate_limits` to its [status line](https://code.claude.com/docs/en/statusline) script. The included `statusline.sh` saves them to `usage-cache.json` in the session's config folder (`$CLAUDE_CONFIG_DIR`, or `~/.claude` if it isn't set). Gauge reads `~/.claude/usage-cache.json`, so sessions of another account set up with `CLAUDE_CONFIG_DIR` don't show up | Claude Code redraws its status line, i.e. while you're using Claude Code |
 | **Codex** | Codex logs `rate_limits` in its session files under `~/.codex/sessions/` | You send a message in Codex (CLI, IDE extension or desktop app) |
 
 Gauge re-reads both every 15 seconds. When a window's reset time passes, it shows 0% even without new data. If the data is more than 30 minutes old, the dot next to "Updated" turns amber.

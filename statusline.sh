@@ -2,7 +2,9 @@
 # Claude Code status line: caches plan usage for the menu bar app, prints a one-line summary.
 # Runs locally on each redraw — nothing here is sent to the model or uses tokens.
 input=$(cat)
-cache="$HOME/.claude/usage-cache.json"
+# One cache per Claude account: a session started with CLAUDE_CONFIG_DIR writes into that config dir,
+# so a second account never mixes into ~/.claude (the one Gauge reads).
+cache="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/usage-cache.json"
 
 # Merge this redraw's rate limits into the cache. Claude Code drops a window once it resets, so windows
 # missing from this redraw are kept from the existing cache — Gauge shows them as reset (0%).
