@@ -1842,7 +1842,7 @@ struct GaugeApp: App {
                 Limit(id: "session", usedPercent: 34, resetsAt: now + 100 * 60, duration: 5 * 3600),
                 Limit(id: "weekly", usedPercent: 82, resetsAt: now + 2 * 86400 + 3 * 3600, duration: 7 * 86400),
             ], updatedAt: now - 120),
-            .codex: ProviderUsage(model: "gpt-6-astra", plan: "Plus", limits: [
+            .codex: ProviderUsage(model: "gpt-6.3-astra", plan: "Plus", limits: [
                 Limit(id: "session", usedPercent: 37, resetsAt: now + 4 * 3600, duration: 5 * 3600),
                 Limit(id: "weekly", usedPercent: 1, resetsAt: now + 6 * 86400, duration: 7 * 86400),
             ], updatedAt: now - 50 * 60),

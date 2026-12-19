@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gauge: Claude and Codex usage in your Mac menu bar</title>
+<meta name="description" content="A tiny native macOS menu bar app that shows your Claude and Codex plan usage: how much of each limit you've used, and when it resets.">
+<link rel="icon" href="icon.png">
+<meta property="og:title" content="Gauge">
+<meta property="og:description" content="Claude and Codex plan usage in your Mac menu bar.">
+<meta property="og:image" content="icon.png">
+<style>
+  :root {
+    --bg: #fbfaf8;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --line: #e6e3de;
+    --code-bg: #f1efeb;
+    --clay: #a34a2c;
+    --blue: #4a63d9;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1b1d;
+      --text: #f2f2f4;
+      --muted: #9a9aa0;
+      --line: #2e2e32;
+      --code-bg: #252528;
+      --clay: #efa48a;
+      --blue: #8ea0ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  img { max-width: 100%; height: auto; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 24px 48px; }
+  a { color: var(--clay); text-underline-offset: 2px; }
+  code, pre { font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; }
+  code { font-size: .86em; background: var(--code-bg); padding: 2px 6px; border-radius: 5px; }
+  pre { margin: 0; padding: 16px 20px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.75; tab-size: 2; }
+  pre code { font-size: inherit; background: none; padding: 0; }
+
+  .code { margin: 4px 0 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--code-bg); overflow: hidden; }
+  .code-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px 8px 20px; border-bottom: 1px solid var(--line);
+    font: 500 12px/1 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--muted);
+  }
+  .copy {
+    font: inherit; color: var(--muted); background: transparent; border: 0; border-radius: 6px;
+    padding: 6px 8px; cursor: pointer; transition: background-color .15s ease, color .15s ease;
+  }
+  .copy:hover { background: rgba(127,127,127,.12); color: var(--text); }
+  .copy:focus-visible { outline: 2px solid rgba(0,122,255,.5); outline-offset: 1px; }
+  .ln { display: inline; }
+  .ln::before { content: "$"; color: var(--muted); opacity: .6; margin-right: 1.1ch; user-select: none; -webkit-user-select: none; }
+  /* Syntax: quiet, in the page's two tool colours */
+  .c { color: var(--text); font-weight: 600; }
+  .u, .p { color: var(--muted); }
+  .k { color: var(--blue); }
+  .s { color: var(--clay); }
+  .pn { color: var(--muted); }
+
+  header img.icon { width: 72px; height: 72px; margin-left: -6px; }
+  h1 { font-size: 44px; line-height: 1.1; letter-spacing: -0.02em; margin: 12px 0 14px; }
+  .lede { font-size: 20px; color: var(--muted); margin: 0 0 28px; max-width: 30ch; }
+  .lede b { color: var(--text); font-weight: 600; }
+  .actions { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .button {
+    display: inline-block;
+    background: var(--text);
+    color: var(--bg);
+    text-decoration: none;
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: 8px;
+  }
+  .button:hover { opacity: 0.85; }
+  .note { color: var(--muted); font-size: 15px; }
+
+  section { border-top: 1px solid var(--line); margin-top: 64px; padding-top: 40px; }
+  main > section:first-child { border-top: 0; margin-top: 40px; }
+  h2 { font-size: 24px; letter-spacing: -0.01em; margin: 0 0 20px; }
+  h2.with-icon { display: flex; align-items: center; gap: 10px; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 0 0 16px; }
+  .claude { color: var(--clay); font-weight: 600; }
+  .codex { color: var(--blue); font-weight: 600; }
+  .tool { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .tool svg { flex: none; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin-bottom: 16px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+
+  footer { margin-top: 80px; padding: 32px 0 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; line-height: 1.6; }
+  footer p { margin-bottom: 12px; }
+  footer p:last-child { margin-bottom: 0; }
+  footer .byline { color: var(--text); font-size: 15px; margin-bottom: 32px; }
+
+  /* macOS menu bar */
+  .menubar-mac {
+    position: relative; z-index: 2;
+    height: 30px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 10px;
+    font: 13.5px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.3);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+    user-select: none; -webkit-user-select: none;
+  }
+  .mb-left, .mb-right { display: flex; align-items: center; height: 100%; gap: 2px; white-space: nowrap; }
+  .mb-item { display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 5px; }
+  .mb-apple { font-size: 16px; padding: 0 10px 2px 8px; }
+  .mb-item svg { display: block; }
+  .mb-gauge { gap: 5px; cursor: default; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .mb-gauge .dial { width: 18px; height: 18px; }
+  .mb-gauge .reading + .dial { margin-left: 6px; }
+  .mb-gauge:hover, .mb-gauge[aria-expanded="true"] { background-color: rgba(255,255,255,0.2) !important; }
+  .mb-gauge .badge { margin-left: 2px; opacity: .9; }
+  .mb-gauge-wrap { position: relative; height: 100%; display: flex; align-items: center; }
+  .mb-drop {
+    max-width: none;
+    position: absolute; top: 34px; right: -4px;
+    width: 300px;
+    border-radius: 12px;
+    overflow: hidden;
+    isolation: isolate;
+    background: rgba(232, 232, 230, 0.84);
+    -webkit-backdrop-filter: saturate(160%) blur(30px);
+    backdrop-filter: saturate(160%) blur(30px);
+    border: 1px solid rgba(255,255,255,0.35);
+    box-shadow: 0 2px 6px rgba(0,0,0,.2), 0 24px 64px rgba(0,0,0,.45);
+    opacity: 0; transform: translateY(-4px); pointer-events: none;
+    transition: opacity .15s ease-out, transform .15s ease-out;
+  }
+  .mb-gauge[aria-expanded="true"] + .mb-drop { opacity: 1; transform: none; pointer-events: auto; }
+  .mb-drop img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+  .sf { display: block; background: currentColor; -webkit-mask: var(--sf) center / contain no-repeat; mask: var(--sf) center / contain no-repeat; }
+
+  /* Live controls laid over the panel screenshot */
+  .pv { position: absolute; inset: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  .pv > * { position: absolute; margin: 0; }
+  .pv-patch { background: #ececea; }
+  .pv button { font: inherit; cursor: default; -webkit-tap-highlight-color: transparent; }
+  .pv-caption { display: flex; align-items: center; font-size: 10.3px; color: rgba(0,0,0,.5); white-space: nowrap; }
+  .pv-switch {
+    appearance: none; border: 0; padding: 0; border-radius: 99px;
+    width: 24.4px !important; height: 14px !important;   /* the app's 26×15pt mini switch at this scale */
+    background: #d6d6d5; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.06);
+    transition: background-color .2s ease, opacity .2s ease;
+  }
+  .pv-switch:focus { outline: none; }
+  .pv-switch:focus-visible { outline: 2px solid rgba(0,122,255,.5); outline-offset: 1px; }
+  .pv-switch::after {
+    content: ""; position: absolute; top: 1px; left: 1px;
+    width: 12px; height: 12px; border-radius: 50%;
+    background: #fff; box-shadow: 0 .5px 1.5px rgba(0,0,0,.25), 0 0 0 .25px rgba(0,0,0,.08);
+    transition: transform .2s cubic-bezier(.3,.7,.4,1);
+  }
+  .pv-switch[aria-checked="true"] { background: #2a95ea; }
+  .pv-switch[aria-checked="true"]::after { transform: translateX(10.4px); }
+  .pv-switch:disabled { opacity: .4; }
+  .pv .pv-opt {
+    appearance: none; border: 1px solid transparent; border-radius: 99px;
+    background: #dcdcdb; color: #2b2b2b;
+    font-size: 11.25px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .pv .pv-opt:active { background: #d0d0cf; }
+  .pv .pv-opt[aria-pressed="true"] { background: #c7daea; border-color: #6aa6ea; }
+  .pv-logos { display: flex; align-items: center; gap: 5px; color: #6b6b6b; }
+  .pv-logos svg { display: block; }
+  @media (prefers-reduced-motion: reduce) { .pv-switch, .pv-switch::after { transition: none; } }
+  .mb-clock { font-variant-numeric: tabular-nums; padding-left: 10px; }
+  @media (max-width: 760px) { .mb-hide-sm { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .mb-drop { transition: none; } }
+
+  /* The desktop */
+  .desktop {
+    position: relative;
+    overflow: hidden;
+    color: #fff;
+    background: #000 url(wallpaper-sunset.avif) center 70% / cover no-repeat;
+  }
+  .desktop::before {   /* darken the left so the hero text reads over the bright stripes */
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(0,0,0,.4) 0%, rgba(0,0,0,.22) 40%, rgba(0,0,0,0) 62%);
+    pointer-events: none;
+  }
+  .desktop-inner { z-index: 1; }
+  .desktop-inner { position: relative; max-width: 1080px; margin: 0 auto; padding: 0 24px; min-height: 800px; display: flex; align-items: center; }
+  .hero { display: block; max-width: 460px; padding: 80px 0; }
+  .hero h1 { color: #fff; text-shadow: 0 1px 24px rgba(0,0,0,.25); }
+  .hero .lede { color: rgba(255,255,255,.78); }
+  .hero .lede b { color: #fff; }
+  .hero .button { background: #fff; color: #1d1d1f; }
+  .hero .note { color: rgba(255,255,255,.7); }
+  .hero img.icon { filter: drop-shadow(0 8px 20px rgba(0,0,0,.35)); }
+  @media (max-width: 760px) {
+    .desktop-inner { min-height: 0; align-items: flex-start; padding-top: 730px; }
+    .hero { padding: 0 0 48px; }
+    .mb-drop { right: 50%; margin-right: -150px; }
+    .mb-gauge-wrap { position: static; }
+  }
+
+  /* Bento */
+  .bento {
+    --clay-fill: #c96442; --codex-fill: #607cff; --warn: #9a6410;
+    --tile: #fff; --chip: #ebebea; --track: rgba(120,120,128,.18);
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .bento { --clay-fill: #e0896a; --warn: #f0b44c; --tile: #232326; --chip: #303034; --track: rgba(160,160,170,.22); }
+  }
+  .tile { background: var(--tile); border: 1px solid var(--line); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; }
+  .tile h3 { margin: 22px 0 6px; font-size: 17px; }
+  .tile p { margin: 0; color: var(--muted); font-size: 15px; }
+  .tile .viz { flex: 1; display: flex; flex-direction: column; justify-content: center; font-size: 13px; }
+  .t-limits { grid-column: span 3; } .t-pace { grid-column: span 2; }
+  .t-readout { grid-column: span 2; } .t-awake { grid-column: span 3; }
+
+  .b-row { display: flex; justify-content: space-between; align-items: flex-end; }
+  .b-row b { display: block; font-size: 13px; }
+  .b-row small, .b-meta { color: var(--muted); font-size: 12px; }
+  .b-pct { font-size: 26px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .b-pct i { font-style: normal; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .b-pct.warn, .warn { color: var(--warn); }
+  .b-bar { position: relative; height: 10px; border-radius: 99px; background: var(--track); margin: 8px 0 6px; }
+  .b-fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--clay-fill); }
+  .b-fill.codex { background: var(--codex-fill); }
+  .b-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); opacity: .55; }
+  .b-meta { display: block; margin-bottom: 14px; }
+  .b-meta:last-child { margin-bottom: 0; }
+  .b-pace { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .b-pace .warn { font-weight: 500; transition: opacity .3s ease-out, transform .3s ease-out; }
+  .b-above.hide { opacity: 0; transform: translateX(-4px); }
+  .b-pct { transition: color .25s ease; }
+  .b-pct .n { display: inline-block; min-width: 2ch; text-align: right; }
+
+  .b-strip {   /* a slice of the menu bar */
+    display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 7px;
+    color: #1d1d1f; font-size: 13px; font-variant-numeric: tabular-nums;
+    background: #e6e6e9; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark) { .b-strip { color: #f5f5f7; background: #3a3a3e; box-shadow: none; } }
+  .b-strip .dial { width: 16px; height: 16px; display: block; }
+  .b-strip span + .dial { margin-left: 6px; }
+  .b-strip .sf, .b-strip .b-badge { margin-left: 4px; opacity: .45; }
+  .b-mode { display: flex; align-items: center; gap: 12px; margin: 4px 0; }
+  .b-mode-label { flex: none; width: 76px; white-space: nowrap; color: var(--muted); font-size: 13px; }
+
+  .b-chip {
+    display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; border-radius: 99px;
+    background: var(--chip); font-weight: 600; font-size: 12.5px;
+  }
+  .b-chip.on { background: #c7daea; border: 1px solid #6aa6ea; color: #1d1d1f; }
+  @media (prefers-color-scheme: dark) { .b-chip.on { background: #2c4a6b; border-color: #4f8fd8; color: #fff; } }
+  .b-logos { display: flex; gap: 5px; align-items: center; opacity: .6; }
+  .b-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0 18px; }
+  .b-badges { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; justify-items: start; }
+  .b-badges small { color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 760px) {
+    .bento { grid-template-columns: minmax(0, 1fr); }
+    .tile { grid-column: auto !important; }
+  }
+
+  @media (max-width: 680px) {
+    h1 { font-size: 36px; }
+  }
+</style>
+</head>
+<body>
+<div class="desktop">
+<nav class="menubar-mac" aria-label="Preview of Gauge in the macOS menu bar">
+  <div class="mb-left" aria-hidden="true">
+    <span class="mb-item mb-apple">&#xF8FF;</span>
+  </div>
+  <div class="mb-right">
+    <div class="mb-gauge-wrap">
+      <button class="mb-item mb-gauge" aria-expanded="true" aria-label="Gauge: Claude 82%, Codex 37%, sleep off. Toggle panel" style="border:0;font:inherit;color:inherit;background-color:transparent">
+        <svg class="dial" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.7" stroke-linecap="round"/><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" pathLength="100" stroke-dasharray="82 100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path transform="translate(4.44 4.125) scale(0.63)" fill="currentColor" fill-opacity="0.75" fill-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><span class="reading">82%</span>
+        <svg class="dial" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.7" stroke-linecap="round"/><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" pathLength="100" stroke-dasharray="37 100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path transform="translate(4.56 4.56) scale(0.62)" fill="currentColor" fill-opacity="0.75" fill-rule="evenodd" d="M 8.086 .457 a 6.105 6.105 0 0 1 3.046 -.415 c 1.333 .153 2.521 .72 3.564 1.7 a .117 .117 0 0 0 .107 .029 c 1.408 -.346 2.762 -.224 4.061 .366 l .063 .03 .154 .076 c 1.357 .703 2.33 1.77 2.918 3.198 .278 .679 .418 1.388 .421 2.126 a 5.655 5.655 0 0 1 -.18 1.631 .167 .167 0 0 0 .04 .155 5.982 5.982 0 0 1 1.578 2.891 c .385 1.901 -.01 3.615 -1.183 5.14 l -.182 .22 a 6.063 6.063 0 0 1 -2.934 1.851 .162 .162 0 0 0 -.108 .102 c -.255 .736 -.511 1.364 -.987 1.992 -1.199 1.582 -2.962 2.462 -4.948 2.451 -1.583 -.008 -2.986 -.587 -4.21 -1.736 a .145 .145 0 0 0 -.14 -.032 c -.518 .167 -1.04 .191 -1.604 .185 a 5.924 5.924 0 0 1 -2.595 -.622 6.058 6.058 0 0 1 -2.146 -1.781 c -.203 -.269 -.404 -.522 -.551 -.821 a 7.74 7.74 0 0 1 -.495 -1.283 6.11 6.11 0 0 1 -.017 -3.064 .166 .166 0 0 0 .008 -.074 .115 .115 0 0 0 -.037 -.064 5.958 5.958 0 0 1 -1.38 -2.202 5.196 5.196 0 0 1 -.333 -1.589 6.915 6.915 0 0 1 .188 -2.132 c .45 -1.484 1.309 -2.648 2.577 -3.493 .282 -.188 .55 -.334 .802 -.438 .286 -.12 .573 -.22 .861 -.304 a .129 .129 0 0 0 .087 -.087 A 6.016 6.016 0 0 1 5.635 2.31 C 6.315 1.464 7.132 .846 8.086 .457 z m -.804 7.85 a .848 .848 0 0 0 -1.473 .842 l 1.694 2.965 -1.688 2.848 a .849 .849 0 0 0 1.46 .864 l 1.94 -3.272 a .849 .849 0 0 0 .007 -.854 l -1.94 -3.393 z m 5.446 6.24 a .849 .849 0 0 0 0 1.695 h 4.848 a .849 .849 0 0 0 0 -1.696 h -4.848 z"/></svg><span class="reading">37%</span>
+        <span class="sf badge-cup" style="--sf:url('data:image/png;base64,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');width:16px;height:12px" hidden></span>
+        <svg class="badge badge-lid" width="16" height="8" viewBox="-0.1 0.85 28.4 13.1" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2.1 3.2C1.285 2.352 1.924 .943 3.1 1L21.7 1C22.4 1 23 1.3 23.4 1.9L27.6 7.4C28.2 8.2 28 9.2 27.2 9.8L23.1 13.1C22.5 13.6 21.8 13.8 21 13.8L1.5 13.8C0 13.8 -.5 11.9 .8 11.2L6.6 8.1ZM3.8 2.3L8.8 7.8L25.8 7.8L22.3 2.8C22.1 2.5 21.9 2.3 21.5 2.3ZM8.6 9.1L1.9 12.5L21 12.5C21.5 12.5 21.9 12.4 22.3 12.1L26.1 9.1Z"/><path fill="currentColor" stroke="currentColor" stroke-width=".3" stroke-linejoin="round" d="M9.5 9.7L23.5 9.7L21 11.7L5.8 11.7Z"/></svg>
+      </button>
+      <div class="mb-drop">
+      <img src="panel.png" width="320" height="713" alt="The Gauge panel, showing Claude and Codex session and weekly usage bars with reset times">
+      <div class="pv">
+        <span class="pv-patch" style="left:86.250%;top:72.861%;width:9.375%;height:2.665%"></span><span class="pv-patch" style="left:9.062%;top:74.474%;width:76.562%;height:2.104%"></span><span class="pv-patch" style="left:4.375%;top:77.419%;width:91.250%;height:8.696%"></span><span class="pv-patch" style="left:4.375%;top:89.972%;width:81.250%;height:1.964%"></span><span class="pv-patch" style="left:86.250%;top:88.289%;width:9.375%;height:2.665%"></span><span class="pv-patch" style="left:29.688%;top:95.161%;width:9.375%;height:2.665%"></span>
+        <button class="pv-switch" id="pv-ka" role="switch" aria-checked="true" aria-label="Keep awake" style="left:86.875%;top:73.142%;width:8.125%;height:2.104%"></button>
+        <span class="pv-caption" id="pv-ka-caption" style="left:9.688%;top:74.474%;width:75.000%;height:2.104%">Awake while 2 Claude sessions are working</span>
+        <button class="pv-opt pv-agents" data-opt="agents" aria-pressed="true" style="left:5.000%;top:77.700%;width:90.000%;height:3.927%">While agents work <span class="pv-logos"><svg viewBox="0 3 24 19" width="14" height="11" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M 8.086 .457 a 6.105 6.105 0 0 1 3.046 -.415 c 1.333 .153 2.521 .72 3.564 1.7 a .117 .117 0 0 0 .107 .029 c 1.408 -.346 2.762 -.224 4.061 .366 l .063 .03 .154 .076 c 1.357 .703 2.33 1.77 2.918 3.198 .278 .679 .418 1.388 .421 2.126 a 5.655 5.655 0 0 1 -.18 1.631 .167 .167 0 0 0 .04 .155 5.982 5.982 0 0 1 1.578 2.891 c .385 1.901 -.01 3.615 -1.183 5.14 l -.182 .22 a 6.063 6.063 0 0 1 -2.934 1.851 .162 .162 0 0 0 -.108 .102 c -.255 .736 -.511 1.364 -.987 1.992 -1.199 1.582 -2.962 2.462 -4.948 2.451 -1.583 -.008 -2.986 -.587 -4.21 -1.736 a .145 .145 0 0 0 -.14 -.032 c -.518 .167 -1.04 .191 -1.604 .185 a 5.924 5.924 0 0 1 -2.595 -.622 6.058 6.058 0 0 1 -2.146 -1.781 c -.203 -.269 -.404 -.522 -.551 -.821 a 7.74 7.74 0 0 1 -.495 -1.283 6.11 6.11 0 0 1 -.017 -3.064 .166 .166 0 0 0 .008 -.074 .115 .115 0 0 0 -.037 -.064 5.958 5.958 0 0 1 -1.38 -2.202 5.196 5.196 0 0 1 -.333 -1.589 6.915 6.915 0 0 1 .188 -2.132 c .45 -1.484 1.309 -2.648 2.577 -3.493 .282 -.188 .55 -.334 .802 -.438 .286 -.12 .573 -.22 .861 -.304 a .129 .129 0 0 0 .087 -.087 A 6.016 6.016 0 0 1 5.635 2.31 C 6.315 1.464 7.132 .846 8.086 .457 z m -.804 7.85 a .848 .848 0 0 0 -1.473 .842 l 1.694 2.965 -1.688 2.848 a .849 .849 0 0 0 1.46 .864 l 1.94 -3.272 a .849 .849 0 0 0 .007 -.854 l -1.94 -3.393 z m 5.446 6.24 a .849 .849 0 0 0 0 1.695 h 4.848 a .849 .849 0 0 0 0 -1.696 h -4.848 z"/></svg></span></button>
+        <button class="pv-opt" data-opt="60" aria-pressed="false" style="left:5.000%;top:82.468%;width:16.562%;height:3.366%">1h</button>
+        <button class="pv-opt" data-opt="120" aria-pressed="false" style="left:23.438%;top:82.468%;width:16.562%;height:3.366%">2h</button>
+        <button class="pv-opt" data-opt="240" aria-pressed="false" style="left:41.719%;top:82.468%;width:16.562%;height:3.366%">4h</button>
+        <button class="pv-opt" data-opt="480" aria-pressed="false" style="left:60.156%;top:82.468%;width:16.562%;height:3.366%">8h</button>
+        <button class="pv-opt" data-opt="forever" aria-pressed="false" style="left:78.438%;top:82.468%;width:16.562%;height:3.366%">∞</button>
+        <span class="pv-caption" id="pv-lid-caption" style="left:5.000%;top:89.972%;width:79.688%;height:1.964%">Sleep is fully off, even with the lid closed</span>
+        <button class="pv-switch" id="pv-lid" role="switch" aria-checked="true" aria-label="Keep going with the lid closed" style="left:86.875%;top:88.569%;width:8.125%;height:2.104%"></button>
+        <button class="pv-switch" id="pv-login" role="switch" aria-checked="false" aria-label="Open at login" style="left:30.312%;top:95.442%;width:8.125%;height:2.104%"></button>
+      </div>
+    </div>
+    </div>
+    <span class="mb-sys" style="display:contents" aria-hidden="true">
+      <span class="mb-item mb-hide-sm" title="Rex"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M9.273 1.443c-.364.086-.698.629-.698 1.134 0 .096-.02.195-.13.649-.045.196-.08.25-.268.45-.416.43-.893.457-1.783.1-1.327-.533-1.838-.464-2.09.288-.078.234-.075.32.049.739.275.952.302 1.23.148 1.54-.165.336-.612.628-.959.628-.093 0-.258.024-.36.051-.118.031-.348.052-.599.052-.865 0-1.333.292-1.384.855-.031.337.172.773.46.99 1.433 1.072 1.605 2.144.44 2.762-1.14.608-1.385 1.196-.773 1.862.165.182.285.248 1.288.705.433.199.842.673.842.975 0 .251-.313.688-.618.866-1.168.684-.986 1.54.484 2.271.64.32.65.327.91.835.691 1.343 1.64 2.288 2.78 2.766.113.048.337.14.498.21 1.285.55 3.082.546 4.436-.008.402-.164 1.116-.532 1.233-.639.048-.04.175-.144.285-.23l.327-.247c.223-.168.484-.447.687-.722.106-.147.247-.333.312-.412.062-.079.21-.337.33-.574.371-.742.382-.721-.433-.721-.333 0-.618-.017-.673-.038-.09-.034-.285-.062-.938-.13a5 5 0 0 1-.532-.1 23 23 0 0 0-.533-.124c-1.247-.278-1.752-.457-1.752-.618 0-.186.082-.206.872-.237 1.701-.062 2-.076 2.041-.107.028-.014.227-.041.447-.062.824-.065.986-.082 1.03-.11.025-.013.172-.04.327-.058.756-.082.718-.076 1.88-.45.35-.113.765-.268.927-.344.718-.333.88-.415 1.024-.501a30 30 0 0 0 1.206-.794c.563-.409 1.728-1.615 1.955-2.02.048-.09.13-.22.178-.289.248-.35.656-1.38.794-2.006.072-.34.082-1.491.014-1.821-.12-.574-.224-.952-.327-1.182-.134-.31-.44-.876-.57-1.055a6.4 6.4 0 0 0-.65-.804 5 5 0 0 1-.278-.309 1 1 0 0 0-.161-.154l-.395-.32c-.577-.467-.739-.567-1.673-1.04-.743-.379-1.89-.788-2.457-.874a5 5 0 0 1-.412-.092c-.248-.066-.454-.093-1.237-.162a3.4 3.4 0 0 1-.481-.069c-.155-.048-1.381-.048-1.563 0a4 4 0 0 1-.55.066 5 5 0 0 0-.505.055c-.083.017-.113 0-.217-.11-.728-.797-1.013-1.045-1.429-1.22-.26-.113-.556-.148-.776-.096m.068 9.42c.708.227 1.735 1.34 1.931 2.096.22.845.052 1.36-.683 2.113-.811.828-1.244.942-1.98.512-.236-.137-1.164-1.089-1.277-1.312-.557-1.086-.423-1.852.477-2.735.735-.722 1.003-.838 1.532-.673"/></svg></span>
+      <span class="mb-item"><span class="sf" style="--sf:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAA6CAYAAAAnft6RAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAUKADAAQAAAABAAAAOgAAAADBqgGZAAAE50lEQVR4Ae2ZWYgUVxSGJxpH4giu0WjcxuUhatTELYv44oKokAcfRB9VRGMiIvgSFVwQSSBxDUaj4IYIouCDD4o4ikFxeRAVFwyOE8RtXIgad43fDza0Y1d11alb3dVO/fDRPXXrnHvuqVv3nttTVpYqzUCagTQDaQbSDBgz8IHRzrVZYxx2hnbQCpqDrpXDC3gKD+AO3IQauA9FVzES2J5Rfw2D4XPoDZ9C2FiUzHNwBk7CUbgI/8N7pYaMZjisggugAcbFDXxvhQlQASWtr4h+BWhQcSXMz+9/9LsdvgMtBSUhrVtT4Dz4Da7QbbXEsxA+hkRKi/5cKNZsC/pAHhPjH9AdEiGtbzPgNgQdRBLue0a8y0APvmgaQc9nIQkJscagBz8dNBEKJu1uG8AadBLtjjCeSksGw9ZeA+hkG/SwdOZhoyK5Bq5ANahQfgTaRbVmaWNqAnpwKrK7QNc3n7rmSirMtRypDIpFs/CqtSPqDLqFDwWpYPtDI7BID78nTII/4TJEjU32m0APzZm0PqyFKMFdw/43GAoNIC71w/EiyJxIrDHrlW7tIshynOwEayCHsR0P1lmGqUmandrkdsNLsMSvY6KOnZGk6Wzp/BB2OokkQVqvdSJ5BWHHchob8+vc19ChntpoSKK+JKgqCJtEnaxM0iIftDP95LQUzE/LFKHNaCpm/0LQsW20dVNWpo6CdPI39w20dlIku470ewCCjG+dX4xabL1USYOS47dr7qV9AtwDF2qGk67QApqC6r+n8BA0a2pAdaILqbr4BWbncTaO9l157vFsXkGL11P6mTa/5Ho6fdOg5Gi9XAIHoRa8+sq+/oD7TsBK0A4f9ReWifhQ0Z7dR+Z7Fdf9JhnN/vqQ5uXwHDJOdf7VwC1SOaNBqzTSaSPjM8qn1l8N9HvQDLaoF0Z6mzI7tT61c1v9Yfq2dIT6FlQSWCT7hXAdoiQrn61e9TVgjVOzeQC0gUSogijmQZhdL1+SgrTrjdHvfu2gZDWCyKshyIDjukcPTtVEpHUM+4JK69xqiCspFr/7iEfLSOKlteMvsAwybpsrxNUXEiuVNMcg7kRE8X+L+Nq6zKDKFFcai6NBEZ3pn+Vn4DLchcdQDionKkHlRgewSrvsDzDf6qCuncsE6rc4izRrd8AeuAiaYX7SMWwUjANtVGGL+T7YJFIziCro66XidwtEXZM64+NXCFOUr+f+RKoTUencmi+J+7nnM8cj+AR/GyFzkvCLwXqKchxybnc/cdkreJ0SJuc2c3Z1GJ6uglcMu531FKOjBfh+BtmDqOLvHlAItaSTzVD3p/ytXGviOoC4KnQt9MNBRfVxOAWFlnbrIaBdXBuVNqhUSctAXDMw6jhV93UDfaoWrIabkMonA3rtF8NJqLt+aT29BL/DF5AqKwM6Wm2CF5C98fh9P8C9vaHeawwZuAd+yfJq004/pz5n8BsGX7fc8UqW3/Uf62sSVdT6JSZo27ViJjDsQdxlrB85cubKjymcYiZwiynid41c+XnXcwlcWU+MQV/VXPcdwb6iBMYZW4gq5PUP8lzJyXdtP3ZNY4usxBzPD5lE/QCrM26qrAxM43uQYnoN9xVz7c4KOXlfRxJSLeR6fZ9wfWbyQk5eRC0ISWfi86AfEv6BtdANUqUZSDOQZiDNQJqB9ycDrwEOevtBdV5YoQAAAABJRU5ErkJggg==');width:20px;height:14px"></span></span>
+      <span class="mb-item mb-hide-sm"><span class="sf" style="--sf:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGYAAAAyCAYAAACuwK6DAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAZqADAAQAAAABAAAAMgAAAABvHFbXAAADFklEQVR4Ae2bO2gUQRjH4ytBCdFCBAVBjPhogoiIKBJUbMXSVrAQrG0sBCs7G8XWRrQLElRshBTiA600hYqgIoLiAxWf+Px9CQvnujPf3t1sNsn+P/jnLjuz38z8/je3N3N7PT0KERABERABERCBRhGYk2i0lmcDGkKDaAXqR31oLppJ8YfOfkef0Uv0FN1H99BPNCNimF6eRa+QDWg26wPjG0H70Hw0LWMHvbqFZrMRsbE9Zuz7p5Mz8+jMSfQbxTrelLKLcFiMao1eWr+MmgK97DjHYbKsTmcuyJTgi/IubBbWYc4hmRI0JZtZZ6bamKU0aJ9Isg7osZiFXXc3pzKnzBrjCI0NpGpwFuextdzxVOPzFph2wX+BbNYofAI2a1ajZ37VeA1vxth6RabEGbaWGs+9rQc6fe4Zs6vTxA0+Lwkzz5hNDQbc6dA3FpxoZiVd6zwgoT6FtcfgF8zye2k3OfYVHUXedZ0qfrynioxpn8HyHFozJuN4OldW+K/3Vrao8Cwd9AjEuB3mZHcD1DNmgdcDlRcSsGVGLE5QaBvCwfCMCZ6ogq4IrOLs3bEMMiZGp9qynbH0MiZGp9qylbH0MiZGp9qyvlh6GROjU22Z3ScRDBkTRFN5we1YCzImRqe6MtsFuBJL7xlj2wuK9gl43OzbzrextJ4x32InqyxIwGZEKMYpOBYqzI57xrzJKuqxLQKh2XCHLHvQFy+bZ8xzL4HK/yPwjiN58Nc4dhBtR3bbbddh74XZrqgey7EY65o6CbwZcyNFIw3LkYSZZ8xVoHqfMBrG3R3uJbdGiQqeMXbxHy2RR1UmCTzkIcmMKQN0K5V0fSnH4EAZoCnrnJM57ovT7l/23oFSejKRawl/nyDNnGIGH2GzboJUDX/W0+ZrJHP+ZWA/C7RFY62xltYfIZkzycBW+MO1OtLSeD/PT6EfqMkGjTD+/G1KHKo/1tAF2xmwLYimGGSbk+fRFlRppLgrsJcebkM2pYfQILJX0gCyr09TtEGaKQ27buR/Tn6dY2PoE1KIgAiIgAiIgAiIQFoCfwFZSeH5NNJAWgAAAABJRU5ErkJggg==');width:25px;height:12px"></span></span>
+      <span class="mb-item mb-hide-sm" title="Control Centre"><svg width="16" height="14" viewBox="0 0 16 14"><rect x=".75" y=".75" width="14.5" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="3.6" cy="3.25" r="1.6" fill="currentColor"/><rect x=".75" y="8.25" width="14.5" height="5" rx="2.5" fill="currentColor"/><circle cx="12.4" cy="10.75" r="1.6" fill="rgba(0,0,0,.8)"/></svg></span>
+    </span>
+    <span class="mb-item mb-clock" id="mb-clock" aria-hidden="true"></span>
+  </div>
+</nav>
+<div class="desktop-inner">
+<header class="hero">
+  <div>
+    <img class="icon" src="icon.png" alt="">
+    <h1>Gauge</h1>
+    <p class="lede">Your <b>Claude</b> and <b>Codex</b> plan usage in the Mac menu bar: how much of each limit you've used, and when it resets.</p>
+    <div class="actions">
+      <a class="button" href="https://github.com/claudiaribeiro/gauge">Get it on GitHub</a>
+      <span class="note">Free and open source · macOS 14+</span>
+    </div>
+  </div>
+</header>
+</div>
+</div>
+
+<main>
+
+<section>
+  <h2>What it shows</h2>
+  <div class="bento">
+    <article class="tile t-limits">
+      <div class="viz" aria-hidden="true">
+        <div class="b-row"><div><b>Session</b><small>5-hour window</small></div><span class="b-pct"><span class="n">34</span><i>%</i></span></div>
+        <div class="b-bar"><span class="b-fill clay" style="width:34%"></span><span class="b-tick" style="left:62%"></span></div>
+        <small class="b-meta">Resets 22:22 · in 1h 39m</small>
+        <div class="b-row"><div><b>Weekly</b><small>7-day window</small></div><span class="b-pct"><span class="n">61</span><i>%</i></span></div>
+        <div class="b-bar"><span class="b-fill clay" style="width:61%"></span><span class="b-tick" style="left:70%"></span></div>
+        <small class="b-meta">Resets Wed 23:42 · in 2d 2h</small>
+      </div>
+      <h3>Both limits for each tool</h3>
+      <p>The 5-hour session window and the weekly window, with the reset time as a clock time and a countdown.</p>
+    </article>
+    <article class="tile t-pace">
+      <div class="viz" aria-hidden="true">
+        <div class="b-row"><div><b>Weekly</b><small>7-day window</small></div><span class="b-pct warn" data-warn-at="70"><span class="n">82</span><i>%</i></span></div>
+        <div class="b-bar"><span class="b-fill clay" style="width:82%"></span><span class="b-tick" style="left:68%"></span></div>
+        <div class="b-pace"><span>Pace</span><span class="warn b-above">↗ Above pace</span></div>
+      </div>
+      <h3>A pace marker on every bar</h3>
+      <p>Where you'd be if you spread usage evenly across the window. An “Above pace” warning appears when you're well ahead of it.</p>
+    </article>
+    <article class="tile t-readout">
+      <div class="viz" role="img" aria-label="Menu bar readout modes: Both, Highest, Lowest, and one model alone"><div class="b-mode"><span class="b-mode-label">Both</span><div class="b-strip"><svg class="dial" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.7" stroke-linecap="round"/><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" pathLength="100" stroke-dasharray="82 100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path transform="translate(4.44 4.125) scale(0.63)" fill="currentColor" fill-opacity="0.75" fill-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><span>82%</span><svg class="dial" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.7" stroke-linecap="round"/><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" pathLength="100" stroke-dasharray="37 100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path transform="translate(4.56 4.56) scale(0.62)" fill="currentColor" fill-opacity="0.75" fill-rule="evenodd" d="M 8.086 .457 a 6.105 6.105 0 0 1 3.046 -.415 c 1.333 .153 2.521 .72 3.564 1.7 a .117 .117 0 0 0 .107 .029 c 1.408 -.346 2.762 -.224 4.061 .366 l .063 .03 .154 .076 c 1.357 .703 2.33 1.77 2.918 3.198 .278 .679 .418 1.388 .421 2.126 a 5.655 5.655 0 0 1 -.18 1.631 .167 .167 0 0 0 .04 .155 5.982 5.982 0 0 1 1.578 2.891 c .385 1.901 -.01 3.615 -1.183 5.14 l -.182 .22 a 6.063 6.063 0 0 1 -2.934 1.851 .162 .162 0 0 0 -.108 .102 c -.255 .736 -.511 1.364 -.987 1.992 -1.199 1.582 -2.962 2.462 -4.948 2.451 -1.583 -.008 -2.986 -.587 -4.21 -1.736 a .145 .145 0 0 0 -.14 -.032 c -.518 .167 -1.04 .191 -1.604 .185 a 5.924 5.924 0 0 1 -2.595 -.622 6.058 6.058 0 0 1 -2.146 -1.781 c -.203 -.269 -.404 -.522 -.551 -.821 a 7.74 7.74 0 0 1 -.495 -1.283 6.11 6.11 0 0 1 -.017 -3.064 .166 .166 0 0 0 .008 -.074 .115 .115 0 0 0 -.037 -.064 5.958 5.958 0 0 1 -1.38 -2.202 5.196 5.196 0 0 1 -.333 -1.589 6.915 6.915 0 0 1 .188 -2.132 c .45 -1.484 1.309 -2.648 2.577 -3.493 .282 -.188 .55 -.334 .802 -.438 .286 -.12 .573 -.22 .861 -.304 a .129 .129 0 0 0 .087 -.087 A 6.016 6.016 0 0 1 5.635 2.31 C 6.315 1.464 7.132 .846 8.086 .457 z m -.804 7.85 a .848 .848 0 0 0 -1.473 .842 l 1.694 2.965 -1.688 2.848 a .849 .849 0 0 0 1.46 .864 l 1.94 -3.272 a .849 .849 0 0 0 .007 -.854 l -1.94 -3.393 z m 5.446 6.24 a .849 .849 0 0 0 0 1.695 h 4.848 a .849 .849 0 0 0 0 -1.696 h -4.848 z"/></svg><span>37%</span></div></div><div class="b-mode"><span class="b-mode-label">Highest</span><div class="b-strip"><svg class="dial" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.7" stroke-linecap="round"/><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" pathLength="100" stroke-dasharray="82 100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path transform="translate(4.44 4.125) scale(0.63)" fill="currentColor" fill-opacity="0.75" fill-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><span>82%</span></div></div><div class="b-mode"><span class="b-mode-label">Lowest</span><div class="b-strip"><svg class="dial" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.7" stroke-linecap="round"/><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" pathLength="100" stroke-dasharray="37 100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path transform="translate(4.56 4.56) scale(0.62)" fill="currentColor" fill-opacity="0.75" fill-rule="evenodd" d="M 8.086 .457 a 6.105 6.105 0 0 1 3.046 -.415 c 1.333 .153 2.521 .72 3.564 1.7 a .117 .117 0 0 0 .107 .029 c 1.408 -.346 2.762 -.224 4.061 .366 l .063 .03 .154 .076 c 1.357 .703 2.33 1.77 2.918 3.198 .278 .679 .418 1.388 .421 2.126 a 5.655 5.655 0 0 1 -.18 1.631 .167 .167 0 0 0 .04 .155 5.982 5.982 0 0 1 1.578 2.891 c .385 1.901 -.01 3.615 -1.183 5.14 l -.182 .22 a 6.063 6.063 0 0 1 -2.934 1.851 .162 .162 0 0 0 -.108 .102 c -.255 .736 -.511 1.364 -.987 1.992 -1.199 1.582 -2.962 2.462 -4.948 2.451 -1.583 -.008 -2.986 -.587 -4.21 -1.736 a .145 .145 0 0 0 -.14 -.032 c -.518 .167 -1.04 .191 -1.604 .185 a 5.924 5.924 0 0 1 -2.595 -.622 6.058 6.058 0 0 1 -2.146 -1.781 c -.203 -.269 -.404 -.522 -.551 -.821 a 7.74 7.74 0 0 1 -.495 -1.283 6.11 6.11 0 0 1 -.017 -3.064 .166 .166 0 0 0 .008 -.074 .115 .115 0 0 0 -.037 -.064 5.958 5.958 0 0 1 -1.38 -2.202 5.196 5.196 0 0 1 -.333 -1.589 6.915 6.915 0 0 1 .188 -2.132 c .45 -1.484 1.309 -2.648 2.577 -3.493 .282 -.188 .55 -.334 .802 -.438 .286 -.12 .573 -.22 .861 -.304 a .129 .129 0 0 0 .087 -.087 A 6.016 6.016 0 0 1 5.635 2.31 C 6.315 1.464 7.132 .846 8.086 .457 z m -.804 7.85 a .848 .848 0 0 0 -1.473 .842 l 1.694 2.965 -1.688 2.848 a .849 .849 0 0 0 1.46 .864 l 1.94 -3.272 a .849 .849 0 0 0 .007 -.854 l -1.94 -3.393 z m 5.446 6.24 a .849 .849 0 0 0 0 1.695 h 4.848 a .849 .849 0 0 0 0 -1.696 h -4.848 z"/></svg><span>37%</span></div></div><div class="b-mode"><span class="b-mode-label">One model</span><div class="b-strip"><svg class="dial" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.7" stroke-linecap="round"/><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" pathLength="100" stroke-dasharray="82 100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>82%</span></div></div></div>
+      <h3>A readout that fits your menu bar</h3>
+      <p>Both tools side by side, the highest or lowest of the two, or just one. Each tool's icon is a small dial that fills with its usage.</p>
+    </article>
+    <article class="tile t-awake">
+      <div class="viz" aria-hidden="true">
+        <div class="b-chip on">While agents work <span class="b-logos"><svg viewBox="0 3 24 19" width="14" height="11" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M 8.086 .457 a 6.105 6.105 0 0 1 3.046 -.415 c 1.333 .153 2.521 .72 3.564 1.7 a .117 .117 0 0 0 .107 .029 c 1.408 -.346 2.762 -.224 4.061 .366 l .063 .03 .154 .076 c 1.357 .703 2.33 1.77 2.918 3.198 .278 .679 .418 1.388 .421 2.126 a 5.655 5.655 0 0 1 -.18 1.631 .167 .167 0 0 0 .04 .155 5.982 5.982 0 0 1 1.578 2.891 c .385 1.901 -.01 3.615 -1.183 5.14 l -.182 .22 a 6.063 6.063 0 0 1 -2.934 1.851 .162 .162 0 0 0 -.108 .102 c -.255 .736 -.511 1.364 -.987 1.992 -1.199 1.582 -2.962 2.462 -4.948 2.451 -1.583 -.008 -2.986 -.587 -4.21 -1.736 a .145 .145 0 0 0 -.14 -.032 c -.518 .167 -1.04 .191 -1.604 .185 a 5.924 5.924 0 0 1 -2.595 -.622 6.058 6.058 0 0 1 -2.146 -1.781 c -.203 -.269 -.404 -.522 -.551 -.821 a 7.74 7.74 0 0 1 -.495 -1.283 6.11 6.11 0 0 1 -.017 -3.064 .166 .166 0 0 0 .008 -.074 .115 .115 0 0 0 -.037 -.064 5.958 5.958 0 0 1 -1.38 -2.202 5.196 5.196 0 0 1 -.333 -1.589 6.915 6.915 0 0 1 .188 -2.132 c .45 -1.484 1.309 -2.648 2.577 -3.493 .282 -.188 .55 -.334 .802 -.438 .286 -.12 .573 -.22 .861 -.304 a .129 .129 0 0 0 .087 -.087 A 6.016 6.016 0 0 1 5.635 2.31 C 6.315 1.464 7.132 .846 8.086 .457 z m -.804 7.85 a .848 .848 0 0 0 -1.473 .842 l 1.694 2.965 -1.688 2.848 a .849 .849 0 0 0 1.46 .864 l 1.94 -3.272 a .849 .849 0 0 0 .007 -.854 l -1.94 -3.393 z m 5.446 6.24 a .849 .849 0 0 0 0 1.695 h 4.848 a .849 .849 0 0 0 0 -1.696 h -4.848 z"/></svg></span></div>
+        <div class="b-chips"><span class="b-chip">1h</span><span class="b-chip">2h</span><span class="b-chip">4h</span><span class="b-chip">8h</span><span class="b-chip">∞</span></div>
+        <div class="b-badges">
+          <div class="b-strip"><svg class="dial" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.7" stroke-linecap="round"/><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" pathLength="100" stroke-dasharray="82 100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path transform="translate(4.44 4.125) scale(0.63)" fill="currentColor" fill-opacity="0.75" fill-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><span>82%</span><span class="sf" style="--sf:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEsAAAA4CAYAAAC1+AWFAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAS6ADAAQAAAABAAAAOAAAAAAZsd+eAAAGFklEQVR4Ae2Ze4gVVRzHN1ctzXxgVLaGm0aJpdk7y4oikrKHqBGllAVBGEFEWEHFlkVR/VEIRlQkhCURkigsEkGRhW30XDGybDfDLHFN7aGmVp/vMoNnT3Pmnrn3zMxduD/47HnM75zf7/7mzHltU1NDGhFoRKARgf4TgSPqxNVm/BgBw2AQDIRD8Df8CbvhIJQqRQZLAZkE58HpcBqMgxYYBZVEAdsKW+Bb2AifQieUHkh8qFk0Wm6FlfAb/JsDe+hzNdwJo6HfiUbNK/AX5BEgV5/7sbcczoS6l+F4uBT0Wbh+UBH1/2D/dTgWgknIOUvz0CqY4Ondr+h1wbaInaT7IjSxD4ajIkaSjokYR6p5zkfU9yzo8FEuSudUDG0H16jZy7N2WASXQ61vXMGbDvfCO/A7uGxrTjsH6kIG4MXnkOTsF9QvgGMgT9EIvAk+giQ/NlM/BEqXG/HAdlB7o9sh5Gfu+0Nno9gDtk8LfTvIU08Tqe3YlXka9Oj7LHQ075l+rfVol7vKOsupDblb9DPwnuXXDsqL4TY4BUoR7aLNN6hV7ehSPDlsVMelH8D0y85/zPMZh5sUk7ODJae0QpU1oSpQr4IdHFf5WXQLk6RgybFNoMlWq2VRchWGtAK7AuOqf6AoB13Bih3rwpEn4AJoDuyUVtup8DB8A7HNpPQAz7XnSnqmY9lYSJUQS7t2x7pJ8BFtHj+DTtBCoED+DNppxwdtsv+TkdTEO/hW8mfAZNBm0+fGArWmbhgPF8PzYG9UNbqegVzlA3pPelvV1Om4swt0FFLw9oLOedX0ZbfRyItlBBnZMHXa44euNMR8og1oKDmSjvRDjgONJu3MQ4x+uum9RFQq0d2YHZwTe5+k/AkRrF9S+q+nRxpJpmjEmlLxpYQIVpdpsY7z3YZvOqtebZSV1byZKiGCpcm6P8jGyMlzSd+FEyynNffmLjJqTpT1mtfNgz2px77qhrUVChFtA2LD/TF9rJAoRUYe78fBegnfK07uIYOpU3yo/VBRI/NrfJ6TJQjVRlT7n/nwNmgTKVkDM3tz9fVHJ4T3QfdbuhHR3KUb1a8gVxlM7/dBPFHeb1jT8aEeR9fNho+FZS/F0vdgfiZ6a0MND5ZZz03dMvLr8cf19eiEoH/MVjxAo5NJHkH7ECT94EeNnuTAFodeUts863STMNHwTfsrfRUvwIegWwjZ1xn0GggiS+gl7UdpjzLFsDSNvA7AaW2KeLbA8Gk0eR3LXHY1EOYZ+lVl70kxYBr+Ej3NZ7HMJRO/OVOvqHxb7EiUvkFaybb8nW618y62oKkbhUpG4ufar5hyA4UyRthDphPk74bYx0rpd+iaL93qyl18KoOR2Imnre7OpmwvCrFu6FRzz2zL/izKrrnWZf8Wqw+vYidarg7T6rUYmKIT/nOQ52f5Fv2fZBolPweqGdlvWv14Ff9AKy0oac9epq0u8kyZQOFF0CqV1tb3mUbMSrgQbFlERbV7Pv1PIbPsooWv40l62iGbq2TsgEbafFgBWyGprauuB/3VoHnIvmKhqnd0rSF1tfepX6eOksS1YZNuB/j+IyKpb9UdhKXwJGyHJDmeSo26sTAMhkDslz4jLTK6mNsMcXDJ9pGhlO6CNtDLqEVeo/EdWTt4kAY+b8JHR5/0EpiU1YkK+ro3b4Md4OOHj8619JVZhtNCo8HHQBYdfZ6L4QrIOgrk00Wg7cEnUO285PJX81U8qsn2FeeDSO060lVQSa9vr/4lOa3j0Y+gHbZG4H5QvWzqs1SA9B+f1giSXES2p8GGWnpfSOPQb9D1Zsuq17w4o5YgmW3nUtgNZf2YPO1qZCdtP8zfnzl/Mi3WQp6OF9m3vpZlMApyk5n03AFF/rDQttrxv9ZtUaYAX4b2cgi1Iw8dELu/nfiqPd9kKE20Ws0Dnal0mLWdLLOsTayOXteDffyiKptoeQ4pA+hsClwC58NUmAgDIW/ZhwEt+7pbWw+6Dd0EwSR0sJIc0xsdDzrSiBYYAzrbaXLVyNQ+SsecQaDANoMOygcitLTviegh3Qbal/0EOgaJblCbhjQi0IhAIwKNCBCB/wATAJ5Crh5DuwAAAABJRU5ErkJggg==');width:16px;height:12px"></span></div><small>Kept awake</small>
+          <div class="b-strip"><svg class="dial" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.7" stroke-linecap="round"/><path d="M4.363 19.637 A10.8 10.8 0 1 1 19.637 19.637" pathLength="100" stroke-dasharray="82 100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path transform="translate(4.44 4.125) scale(0.63)" fill="currentColor" fill-opacity="0.75" fill-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><span>82%</span><svg class="b-badge" width="16" height="8" viewBox="-0.1 0.85 28.4 13.1" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2.1 3.2C1.285 2.352 1.924 .943 3.1 1L21.7 1C22.4 1 23 1.3 23.4 1.9L27.6 7.4C28.2 8.2 28 9.2 27.2 9.8L23.1 13.1C22.5 13.6 21.8 13.8 21 13.8L1.5 13.8C0 13.8 -.5 11.9 .8 11.2L6.6 8.1ZM3.8 2.3L8.8 7.8L25.8 7.8L22.3 2.8C22.1 2.5 21.9 2.3 21.5 2.3ZM8.6 9.1L1.9 12.5L21 12.5C21.5 12.5 21.9 12.4 22.3 12.1L26.1 9.1Z"/><path fill="currentColor" stroke="currentColor" stroke-width=".3" stroke-linejoin="round" d="M9.5 9.7L23.5 9.7L21 11.7L5.8 11.7Z"/></svg></div><small>Lid can close</small>
+        </div>
+      </div>
+      <h3>Keep awake</h3>
+      <p>Keep the Mac from sleeping while Claude Code or Codex is working, or for a set time. It can even keep going with the lid closed, with safety limits for battery and heat.</p>
+    </article>
+  </div>
+</section>
+
+<section>
+  <h2 class="with-icon"><span class="sf" style="--sf:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE4AAABdCAYAAAAL6FAoAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAATqADAAQAAAABAAAAXQAAAAC8zcsvAAAESElEQVR4Ae2cy6tPURTHr/c7LnI9Bm63KIzoIhNuyStJGYhuZGJgIjIxu0X+AjIyUQZyDaQMcCkTIRRJhCKhvK888vb9Dn6pOzhrr3X2OWf/zl2rvnnsvfZa63PWOb9zzu93TkuLmxNwAk7ACTgBJ+AEKiUwpNLo/4OPxl87oflQBzQZGgf9gr5Ar6An0G3oIfQXGrTWisp3QZeg7xBhhOgt5h2H1kNDoUFj01HpYegzFAIqaw67kPCHQ7U1dsc+6BOUBcMydh9rLodqZ22o6DJkgRLq8xvrH4Rqs/vOQTHcpUIB5J13CrFGQU1ts5H9CygvDK3/GcQc1qzkJiDxBxVAa0A+WiS4Is/jTiDxbkXy7Myz0DWIu3Y/xE/LadA8qAtaC/GcL9Q2Y2Jv6OQU5m1AEo0tL/15B3M3QiEbcSLm7YcIVVqX4+8gnkw3hY1Elo8gqTB+CvZAlmPRDPj1BcRgDkegprAdyFKCxkuprTmr4W7Mw4EUi1clBJ283UWGUjG7I1VBeBcD4h2KFK+wZRYGFHEucnRewr0X4j7HeMgxNHJq4ctxy2Z1G3fRueHLBc/cK8RlTsuCV6tg4g2hgNMF5cRbUB+E2D0Fxc697Bis8FNInqcdRdkxLJzV7eeLCpx33SVC4oQ6Nm+QDP9NQvw3Gb7qoZh3EjqE6Pcw/lWYk2f4uuA8FeO8DIxiMcG1Cxk9FsbzDvOS7ZuwSLswHjwcExwvh7LsddZgpDEphpRjcBoxwfGTLcuK3E0bcaUYUo6NdcQ/Y4KTbh7+EbPJP0GKIeUYnEFMcMFB6zDRwRm3ooNzcEYCRjfvOAdnJGB0845zcEYCRjfees5rnVhgBST9dmML5izOG0zwbxfGd2K8FeqDeG1bia1E1JtQ1j2wVMd4J5pf9MyCSrU9iMav91IFE5rXS9SwqCxy6xCI14ShyaU+7xlqUX9prf0ymPN5C5rHiboYbzWNgC4UWRC/M0i9gyz5fURdqtv62vO4NUVulQrXZtct1cTXglMtrkkkgbmq2rTgZiZQYFEpqE5NtODq9KEwcANMGvgfWf/Wgot26zkrqYrGND9YrM8vtMuGre24svNLNp6DM24aB+fgjASMbt5xDs5IwOjmHefgjASMbt5xDs5IwOjmHefgjASMbt5xDs5IwOjmHefgjASMbt5xDs5IwOjmHefgjASMbt5xDs5IwOjmHefgjASMbt5xDs5IwOim7Tg+V19XU9WmBddfV2qoi7/KDDYtuKhvUgjOspyJqtq04G6VU0MlUVS1acFdqaSk4oPygZGrRYYZj8V5LLD8sjtln5NaaNrnHH4gAJ+oWaUNlPB8vqukG1Id4yz18HVifLlUyh0Umht30W0WCFYfHhsPQHzPR2iSqc17itxXQybL+zK6NkTdDnVBC6ApEI+DqRmfPeOxmW/C4TuY+FhVL8SOc3MCTsAJOAEn4AScQDMS+AfQU+oqhnHfNQAAAABJRU5ErkJggg==');width:17px;height:21px" aria-hidden="true"></span>Private by design</h2>
+  <p>No network requests, no API keys, no logins. Gauge only reads files that Claude Code and Codex already write on your Mac, and re-reads them every 15 seconds.</p>
+  <table>
+    <tr><th></th><th>Where the numbers come from</th></tr>
+    <tr><td class="claude"><span class="tool"><svg viewBox="0 3 24 19" width="20" height="16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg>Claude</span></td><td>Claude Code passes your plan's rate limits to its status line. A small included script saves them for Gauge.</td></tr>
+    <tr><td class="codex"><span class="tool"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M 8.086 .457 a 6.105 6.105 0 0 1 3.046 -.415 c 1.333 .153 2.521 .72 3.564 1.7 a .117 .117 0 0 0 .107 .029 c 1.408 -.346 2.762 -.224 4.061 .366 l .063 .03 .154 .076 c 1.357 .703 2.33 1.77 2.918 3.198 .278 .679 .418 1.388 .421 2.126 a 5.655 5.655 0 0 1 -.18 1.631 .167 .167 0 0 0 .04 .155 5.982 5.982 0 0 1 1.578 2.891 c .385 1.901 -.01 3.615 -1.183 5.14 l -.182 .22 a 6.063 6.063 0 0 1 -2.934 1.851 .162 .162 0 0 0 -.108 .102 c -.255 .736 -.511 1.364 -.987 1.992 -1.199 1.582 -2.962 2.462 -4.948 2.451 -1.583 -.008 -2.986 -.587 -4.21 -1.736 a .145 .145 0 0 0 -.14 -.032 c -.518 .167 -1.04 .191 -1.604 .185 a 5.924 5.924 0 0 1 -2.595 -.622 6.058 6.058 0 0 1 -2.146 -1.781 c -.203 -.269 -.404 -.522 -.551 -.821 a 7.74 7.74 0 0 1 -.495 -1.283 6.11 6.11 0 0 1 -.017 -3.064 .166 .166 0 0 0 .008 -.074 .115 .115 0 0 0 -.037 -.064 5.958 5.958 0 0 1 -1.38 -2.202 5.196 5.196 0 0 1 -.333 -1.589 6.915 6.915 0 0 1 .188 -2.132 c .45 -1.484 1.309 -2.648 2.577 -3.493 .282 -.188 .55 -.334 .802 -.438 .286 -.12 .573 -.22 .861 -.304 a .129 .129 0 0 0 .087 -.087 A 6.016 6.016 0 0 1 5.635 2.31 C 6.315 1.464 7.132 .846 8.086 .457 z m -.804 7.85 a .848 .848 0 0 0 -1.473 .842 l 1.694 2.965 -1.688 2.848 a .849 .849 0 0 0 1.46 .864 l 1.94 -3.272 a .849 .849 0 0 0 .007 -.854 l -1.94 -3.393 z m 5.446 6.24 a .849 .849 0 0 0 0 1.695 h 4.848 a .849 .849 0 0 0 0 -1.696 h -4.848 z"/></svg>Codex</span></td><td>Codex logs its rate limits in its session files under <code>~/.codex/sessions</code>. Nothing to set up.</td></tr>
+  </table>
+  <p class="note">The whole app is about 1,600 lines of Swift in one file, with no dependencies.</p>
+</section>
+
+<section>
+  <h2>Install</h2>
+  <p>Gauge isn't on the App Store yet, so you build it on your Mac. It takes a few seconds and needs Xcode or the Command Line Tools.</p>
+<div class="code">
+  <div class="code-head"><span>Terminal</span><button class="copy" type="button">Copy</button></div>
+<pre><code><span class="ln"><span class="c">git</span> clone <span class="u">https://github.com/claudiaribeiro/gauge.git</span> <span class="p">~/code/gauge</span></span>
+<span class="ln"><span class="c">cd</span> <span class="p">~/code/gauge</span></span>
+<span class="ln"><span class="c">./build.sh</span></span></code></pre>
+</div>
+  <p>This builds <code>Gauge.app</code>, copies it to <code>~/Applications</code> and opens it. Turn on <b>Open at login</b> in the panel to keep it running.</p>
+
+  <h3>Then point Claude Code's status line at Gauge</h3>
+  <p>Add this to <code>~/.claude/settings.json</code>:</p>
+<div class="code">
+  <div class="code-head"><span>~/.claude/settings.json</span><button class="copy" type="button">Copy</button></div>
+<pre><code><span class="pn">{</span>
+  <span class="k">"statusLine"</span><span class="pn">: {</span>
+    <span class="k">"type"</span><span class="pn">:</span> <span class="s">"command"</span><span class="pn">,</span>
+    <span class="k">"command"</span><span class="pn">:</span> <span class="s">"~/code/gauge/statusline.sh"</span>
+  <span class="pn">}</span>
+<span class="pn">}</span></code></pre>
+</div>
+  <p>Already have a status line? Keep it, and see the <a href="https://github.com/claudiaribeiro/gauge#claude-set-up-the-status-line">README</a> for the one line to add.</p>
+</section>
+
+<footer>
+  <p class="byline">A project by <a href="https://www.claudia.world">claudia</a></p>
+  <p><a href="https://github.com/claudiaribeiro/gauge">GitHub</a> · <a href="https://github.com/claudiaribeiro/gauge/issues">Report an issue</a> · <a href="https://github.com/claudiaribeiro/gauge/blob/main/LICENSE">License</a></p>
+  <p>Gauge is an independent project, not affiliated with, endorsed by, or sponsored by Anthropic or OpenAI. “Claude”, “Claude Code” and “Codex” are trademarks of their respective owners.</p>
+</footer>
+
+</main>
+<script>
+  const clock = document.getElementById('mb-clock');
+  const tick = () => {
+    const d = new Date();
+    const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    clock.textContent = day + '  ' + time;
+  };
+  tick(); setInterval(tick, 10000);
+
+  const btn = document.querySelector('.mb-gauge');
+  btn.addEventListener('click', e => {
+    btn.setAttribute('aria-expanded', btn.getAttribute('aria-expanded') !== 'true');
+  });
+  // Like a real menu: a click anywhere outside the readout and its panel, or Escape, closes it
+  const menu = document.querySelector('.mb-gauge-wrap');
+  document.addEventListener('click', e => { if (!menu.contains(e.target)) btn.setAttribute('aria-expanded', 'false'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') btn.setAttribute('aria-expanded', 'false'); });
+  // Keep awake: the same states and captions as the app
+  const $ = id => document.getElementById(id);
+  const ka = $('pv-ka'), lid = $('pv-lid'), login = $('pv-login');
+  const opts = [...document.querySelectorAll('.pv-opt')];
+  const cupBadge = document.querySelector('.badge-cup'), lidBadge = document.querySelector('.badge-lid');
+  let option = 'agents', lastOption = 'agents', lidWanted = true, until = null;
+
+  const hm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const countdown = s => s < 3600 ? Math.max(Math.floor(s / 60), 1) + 'm' : Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm';
+  function caption() {
+    if (!option) return 'The Mac follows its normal energy rules';
+    if (option === 'agents') return 'Awake while 2 Claude sessions are working';
+    if (option === 'forever') return 'Awake until you turn it off';
+    const now = new Date(), sameDay = until.toDateString() === now.toDateString();
+    const at = (sameDay ? '' : until.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ') + hm(until);
+    return 'Awake until ' + at + ' · ' + countdown((until - now) / 1000) + ' left';
+  }
+  function render() {
+    ka.setAttribute('aria-checked', !!option);
+    opts.forEach(o => o.setAttribute('aria-pressed', o.dataset.opt === String(option)));
+    $('pv-ka-caption').textContent = caption();
+    lid.disabled = !option;
+    lid.setAttribute('aria-checked', lidWanted);
+    $('pv-lid-caption').textContent = !lidWanted ? 'Ready. Turns on without a password'
+      : option ? 'Sleep is fully off, even with the lid closed' : 'Applied whenever Keep awake is on';
+    lidBadge.toggleAttribute('hidden', !(option && lidWanted));   // an SVG element: no .hidden property
+    cupBadge.toggleAttribute('hidden', !(option && !lidWanted));
+    btn.setAttribute('aria-label', 'Gauge: Claude 82%, Codex 37%' + (option ? (lidWanted ? ', sleep off' : ', keeping awake') : '') + '. Toggle panel');
+  }
+  function choose(o) {
+    if (o) lastOption = o;
+    option = o;
+    until = typeof o === 'number' ? new Date(Date.now() + o * 60000) : null;
+    render();
+  }
+  ka.addEventListener('click', () => choose(option ? null : lastOption));
+  opts.forEach(el => el.addEventListener('click', () => {
+    const o = el.dataset.opt, v = isNaN(+o) ? o : +o;
+    choose(String(option) === o ? null : v);   // clicking the chosen option again stops
+  }));
+  lid.addEventListener('click', () => { lidWanted = !lidWanted; render(); });
+  login.addEventListener('click', () => login.setAttribute('aria-checked', login.getAttribute('aria-checked') !== 'true'));
+  setInterval(() => { if (until) { if (until <= new Date()) choose(null); else render(); } }, 15000);
+  render();
+  // Copy buttons: copy the block's text without the $ prompts
+  document.querySelectorAll('.code .copy').forEach(b => b.addEventListener('click', async () => {
+    const text = b.closest('.code').querySelector('code').innerText;
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Press ⌘C'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+  }));
+  // Bento: fill the bars and count the numbers up when each tile scrolls into view, once
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  function play(viz) {
+    const rows = [...viz.querySelectorAll('.b-bar')].map((bar, i) => ({
+      fill: bar.querySelector('.b-fill'),
+      tick: parseFloat(bar.querySelector('.b-tick').style.left),
+      num: viz.querySelectorAll('.b-pct')[i],
+      to: parseFloat(bar.querySelector('.b-fill').dataset.to),
+    }));
+    const above = viz.querySelector('.b-above');
+    const set = (r, v) => {
+      r.fill.style.width = v + '%';
+      r.num.querySelector('.n').textContent = Math.round(v);
+      if (r.num.dataset.warnAt) r.num.classList.toggle('warn', v >= +r.num.dataset.warnAt);
+      if (above) above.classList.toggle('hide', v < r.tick + 10);   // "well ahead" of pace
+    };
+    rows.forEach(r => set(r, 0));
+    const start = performance.now(), dur = 1200;
+    const frame = now => {
+      const t = Math.min((now - start) / dur, 1);
+      rows.forEach((r, i) => set(r, r.to * ease(Math.max(0, Math.min(1, t * 1.15 - i * 0.15)))));
+      if (t < 1) requestAnimationFrame(frame);
+      else rows.forEach(r => set(r, r.to));
+    };
+    requestAnimationFrame(frame);
+  }
+  if (!reduce && 'IntersectionObserver' in window) {
+    const vizzes = document.querySelectorAll('.t-limits .viz, .t-pace .viz');
+    vizzes.forEach(v => v.querySelectorAll('.b-fill').forEach(f => { f.dataset.to = f.style.width; }));   // remember the targets
+    const io = new IntersectionObserver(entries => entries.forEach(e => {
+      if (e.isIntersecting) { io.unobserve(e.target); play(e.target); }
+    }), { threshold: 0.6 });
+    vizzes.forEach(v => {
+      v.querySelectorAll('.b-fill').forEach(f => f.style.width = '0%');
+      v.querySelectorAll('.b-pct .n').forEach(n => n.textContent = '0');
+      v.querySelectorAll('[data-warn-at]').forEach(n => n.classList.remove('warn'));
+      v.querySelectorAll('.b-above').forEach(a => a.classList.add('hide'));
+      io.observe(v);
+    });
+  }
+</script>
+</body>
+</html>
