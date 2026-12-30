@@ -41,10 +41,21 @@ Claude limits require a Pro, Max or Ultra subscription. Usage from claude.ai on 
 ## Requirements
 
 - macOS 14 (Sonoma) or later
-- Xcode or the Command Line Tools (`xcode-select --install`) to build
 - `jq` for the Claude status line script. It's included with macOS 15 and later; otherwise run `brew install jq`
 
 ## Install
+
+```sh
+curl -fsSL https://claudiaribeiro.github.io/gauge/install.sh | bash
+```
+
+This downloads the latest release into `~/Applications`, points Claude Code's status line at the script inside the app (see below) and opens Gauge. Turn on **Open at login** in the panel to keep it running. Run the same command again to update.
+
+The [install script](docs/install.sh) is short; read it first if you like. Or download [Gauge.zip](https://github.com/claudiaribeiro/gauge/releases/latest/download/Gauge.zip) yourself: the app isn't notarized, so the first time you open it, macOS blocks it until you click **Open Anyway** in System Settings > Privacy & Security.
+
+### Build from source
+
+Needs Xcode or the Command Line Tools (`xcode-select --install`).
 
 ```sh
 git clone https://github.com/claudiaribeiro/gauge.git ~/code/gauge
@@ -52,20 +63,22 @@ cd ~/code/gauge
 ./build.sh
 ```
 
-This builds `Gauge.app`, copies it to `~/Applications` and launches it. Turn on **Open at login** in the panel to keep it running.
+This builds `Gauge.app`, copies it to `~/Applications` and launches it.
 
 ### Claude: set up the status line
 
-Add this to `~/.claude/settings.json` (adjust the path if you cloned elsewhere):
+The install script does this for you, unless you already have a status line of your own. To do it by hand, add this to `~/.claude/settings.json`:
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "~/code/gauge/statusline.sh"
+    "command": "~/Applications/Gauge.app/Contents/Resources/statusline.sh"
   }
 }
 ```
+
+If you built from source, you can use `~/code/gauge/statusline.sh` instead (adjust the path if you cloned elsewhere).
 
 As well as saving your usage for Gauge, the script prints a status line under the Claude Code prompt:
 
@@ -78,7 +91,7 @@ That's context window used, plan usage, lines changed, session time, and the sha
 If you already have your own status line, keep it and add one line to your script so Gauge still gets the data (it updates the cache and its own output is discarded):
 
 ```sh
-echo "$input" | ~/code/gauge/statusline.sh >/dev/null
+echo "$input" | ~/Applications/Gauge.app/Contents/Resources/statusline.sh >/dev/null
 ```
 
 where `$input` is the JSON your script read from stdin.
@@ -138,6 +151,8 @@ swift icon/make-icon.swift icon/AppIcon-1024.png      # redraw the app icon
 tests/keep-awake.sh status                            # what Keep awake has set right now
 ```
 
+To release, push a version tag, e.g. `git tag v1.1 && git push origin v1.1`. The [Release workflow](.github/workflows/release.yml) builds a universal app (Apple silicon and Intel) with `./build.sh --release 1.1` and attaches `Gauge.zip` to a GitHub release, which is what the install script downloads.
+
 `tests/keep-awake.sh` also has guided lid tests for a real MacBook: `stay-awake`, `agents-end`, `quit` and `crash`. Each asks you to close and open the lid, then reads the power log and prints PASS or FAIL. Run it with no arguments for details.
 
 Colours live in `Palette` in `Gauge.swift`. The provider icons are drawn in `drawProviderIcon`; `icon/claude.svg` and `icon/codex.svg` show the same design as standalone SVGs.
@@ -146,7 +161,7 @@ Colours live in `Palette` in `Gauge.swift`. The provider icons are drawn in `dra
 
 - The Codex session log format isn't a public API, so a Codex update could change it and break the Codex section until Gauge is updated.
 - Keep awake can't stop sleep that you ask for yourself (Apple menu > Sleep), or sleep caused by a critically low battery.
-- The app is ad-hoc signed, not notarized, so you need to build it yourself.
+- The app is ad-hoc signed, not notarized. The install script avoids the Gatekeeper prompt because `curl` downloads aren't quarantined; a zip downloaded in a browser needs **Open Anyway** once.
 
 ## Contributing
 

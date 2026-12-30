@@ -49,6 +49,7 @@
     -webkit-font-smoothing: antialiased;
   }
   main { max-width: 760px; margin: 0 auto; padding: 8px 24px 48px; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
   a { color: var(--clay); text-underline-offset: 2px; }
   code, pre { font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; }
   code { font-size: .86em; background: var(--code-bg); padding: 2px 6px; border-radius: 5px; }
@@ -212,6 +213,7 @@
   .hero .lede b { color: #fff; }
   .hero .button { background: #fff; color: #1d1d1f; }
   .hero .note { color: rgba(255,255,255,.7); }
+  .hero .note a { color: inherit; }
   .hero img.icon { filter: drop-shadow(0 8px 20px rgba(0,0,0,.35)); }
   @media (max-width: 760px) {
     .desktop-inner { min-height: 0; align-items: flex-start; padding-top: 730px; }
@@ -335,8 +337,8 @@
     <h1>Gauge</h1>
     <p class="lede">Your <b>Claude</b> and <b>Codex</b> plan usage in the Mac menu bar: how much of each limit you've used, and when it resets.</p>
     <div class="actions">
-      <a class="button" href="https://github.com/claudiaribeiro/gauge">Get it on GitHub</a>
-      <span class="note">Free and open source · macOS 14+</span>
+      <a class="button" href="#install">Download for Mac</a>
+      <span class="note">Free and <a href="https://github.com/claudiaribeiro/gauge">open source</a> · macOS 14+</span>
     </div>
   </div>
 </header>
@@ -401,28 +403,14 @@
 </section>
 
 <section>
-  <h2>Install</h2>
-  <p>Gauge isn't on the App Store yet, so you build it on your Mac. It takes a few seconds and needs Xcode or the Command Line Tools.</p>
+  <h2 id="install">Install</h2>
+  <p>Paste this into Terminal. It downloads Gauge into <code>~/Applications</code>, connects it to Claude Code's status line and opens it. Run it again any time to update.</p>
 <div class="code">
   <div class="code-head"><span>Terminal</span><button class="copy" type="button">Copy</button></div>
-<pre><code><span class="ln"><span class="c">git</span> clone <span class="u">https://github.com/claudiaribeiro/gauge.git</span> <span class="p">~/code/gauge</span></span>
-<span class="ln"><span class="c">cd</span> <span class="p">~/code/gauge</span></span>
-<span class="ln"><span class="c">./build.sh</span></span></code></pre>
+<pre><code><span class="ln"><span class="c">curl</span> -fsSL <span class="u">https://claudiaribeiro.github.io/gauge/install.sh</span> | <span class="c">bash</span></span></code></pre>
 </div>
-  <p>This builds <code>Gauge.app</code>, copies it to <code>~/Applications</code> and opens it. Turn on <b>Open at login</b> in the panel to keep it running.</p>
-
-  <h3>Then point Claude Code's status line at Gauge</h3>
-  <p>Add this to <code>~/.claude/settings.json</code>:</p>
-<div class="code">
-  <div class="code-head"><span>~/.claude/settings.json</span><button class="copy" type="button">Copy</button></div>
-<pre><code><span class="pn">{</span>
-  <span class="k">"statusLine"</span><span class="pn">: {</span>
-    <span class="k">"type"</span><span class="pn">:</span> <span class="s">"command"</span><span class="pn">,</span>
-    <span class="k">"command"</span><span class="pn">:</span> <span class="s">"~/code/gauge/statusline.sh"</span>
-  <span class="pn">}</span>
-<span class="pn">}</span></code></pre>
-</div>
-  <p>Already have a status line? Keep it, and see the <a href="https://github.com/claudiaribeiro/gauge#claude-set-up-the-status-line">README</a> for the one line to add.</p>
+  <p>Then turn on <b>Open at login</b> in the panel to keep it running. Gauge needs macOS 14 (Sonoma) or later, and <code>jq</code> for the status line, which comes with macOS 15 and later.</p>
+  <p class="note">Rather not pipe a script into bash? <a href="https://claudiaribeiro.github.io/gauge/install.sh">Read it first</a>, <a href="https://github.com/claudiaribeiro/gauge/releases/latest/download/Gauge.zip">download Gauge.zip</a> yourself, or <a href="https://github.com/claudiaribeiro/gauge#install">build it from source</a>. Gauge isn't notarized yet, so a downloaded zip needs <b>Open Anyway</b> in System Settings &rsaquo; Privacy &amp; Security the first time.</p>
 </section>
 
 <footer>

@@ -1,0 +1,22 @@
+# Push a tag like v1.1 to build Gauge for Apple silicon and Intel and attach Gauge.zip to a GitHub release.
+# docs/install.sh downloads that zip from the latest release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: ./build.sh --release "${GITHUB_REF_NAME#v}"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/Gauge.zip --title "Gauge ${GITHUB_REF_NAME#v}" --generate-notes
